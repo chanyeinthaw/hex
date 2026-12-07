@@ -17,8 +17,8 @@ use super::artifacts::{
     NEMOTRON_3_5_LANGUAGES, NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT,
     PARAKEET_UNIFIED_ENGLISH_ARTIFACT, PARAKEET_V2_ARTIFACT, PARAKEET_V3_ARTIFACT,
     PARAKEET_V3_LANGUAGES, QWEN_1_7B_ARTIFACT, QWEN_ARTIFACT, QWEN_LANGUAGES, QWENCLEO_ARTIFACT,
-    SENSEVOICE_ARTIFACT, UNDERDOG_BARK_3_CLEAN_ARTIFACT, UNDERDOG_BARK_3_PRO_ARTIFACT,
-    WHISPER_ARTIFACT,
+    RAJ_0_6B_ARTIFACT, RAJ_1_7B_ARTIFACT, SENSEVOICE_ARTIFACT, UNDERDOG_BARK_3_CLEAN_ARTIFACT,
+    UNDERDOG_BARK_3_PRO_ARTIFACT, WHISPER_ARTIFACT,
 };
 use super::languages::LANGUAGES;
 use super::models::TranscriptionModelId;
@@ -182,8 +182,9 @@ impl ModelDefinition {
         }
         // Omit forced `language Chinese` on Qwen3-ASR when Chinese is selected
         // so intra-sentential Mandarin-English code-switching preserves English
-        // tokens instead of transliterating them into Hanzi.
-        if language == "zh"
+        // tokens instead of transliterating them into Hanzi. The runtime has
+        // no Burmese prefix, so Raj runs Burmese the same way.
+        if matches!(language, "zh" | "my")
             && matches!(
                 &self.runtime,
                 ModelRuntime::Gguf(artifact) if artifact.architecture == "qwen3_asr"
@@ -254,6 +255,16 @@ impl ModelDefinition {
     /// and search use the vocabulary with every model.
     pub fn vocabulary_use(&self) -> VocabularyUse {
         match &self.runtime {
+            // Raj is Qwen3-ASR, but given terms it writes them over unrelated
+            // Burmese words rather than spelling them right.
+            ModelRuntime::Gguf(_)
+                if matches!(
+                    self.id,
+                    TranscriptionModelId::RajAsr06B | TranscriptionModelId::RajAsr17B
+                ) =>
+            {
+                VocabularyUse::None
+            }
             ModelRuntime::Gguf(artifact) => {
                 super::readiness::vocabulary_use_for_architecture(artifact.architecture)
             }
@@ -268,7 +279,7 @@ impl ModelDefinition {
         entries: &[crate::dictation::vocabulary::VocabularyEntry],
     ) -> usize {
         match &self.runtime {
-            ModelRuntime::Gguf(artifact) => {
+            ModelRuntime::Gguf(artifact) if self.uses_vocabulary() => {
                 crate::dictation::vocabulary::terms_read(entries, artifact.architecture)
             }
             _ => 0,
@@ -406,6 +417,30 @@ pub const MODELS: &[ModelDefinition] = &[
         streams: false,
         runtime: gguf(&QWEN_1_7B_ARTIFACT),
         languages: languages(QWEN_LANGUAGES),
+        accepts_language_hint: true,
+        supports_language_detection: true,
+    },
+    ModelDefinition {
+        id: TranscriptionModelId::RajAsr06B,
+        name: text("Raj 0.6B"),
+        // 28.6 s of FLEURS Burmese in 3.9 s on an M1 Pro (Hex's run).
+        realtime: "~7x",
+        word_error_rate: None,
+        streams: false,
+        runtime: gguf(&RAJ_0_6B_ARTIFACT),
+        languages: languages(&["my", "en"]),
+        accepts_language_hint: true,
+        supports_language_detection: true,
+    },
+    ModelDefinition {
+        id: TranscriptionModelId::RajAsr17B,
+        name: text("Raj 1.7B"),
+        // 28.6 s of FLEURS Burmese in 6.9 s on an M1 Pro (Hex's run).
+        realtime: "~4x",
+        word_error_rate: None,
+        streams: false,
+        runtime: gguf(&RAJ_1_7B_ARTIFACT),
+        languages: languages(&["my", "en"]),
         accepts_language_hint: true,
         supports_language_detection: true,
     },

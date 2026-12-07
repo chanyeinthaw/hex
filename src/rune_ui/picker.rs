@@ -468,7 +468,11 @@ pub(super) fn choose_language(ui: &mut Ui, language: &str) {
         return;
     }
     let current_model = transcription_models::definition(current.model);
-    if current_model.supports_language(language) {
+    // Whisper accepts any language but writes Burmese poorly, so Burmese
+    // keeps only a model that names it.
+    let keeps_current = current_model.supports_language(language)
+        && (language != "my" || current_model.languages.contains(&"my"));
+    if keeps_current {
         ui.send(Request::ChooseModel {
             model: current.model,
             language: language.to_owned(),

@@ -142,6 +142,11 @@ impl Transcriber {
         match self {
             Self::Gguf(model) => {
                 pad_gguf_samples(&mut samples, model.model_id());
+                // Longer than one run of the model (Raj's 8 s): chunked, with
+                // each chunk's times moved onto the segment's timeline.
+                if model.exceeds_one_run(samples.len()) {
+                    return model.transcribe_timed(&samples);
+                }
                 model
                     .transcribe_segments(&samples)
                     .map(|result| Transcript {

@@ -1208,6 +1208,9 @@ impl Parakeet {
         let architecture = model.arch();
         let name = format!("transcribe-cpp-{}-{variant}", device.kind);
         let definition = selection.map(validate).transpose()?;
+        let reads_vocabulary = definition
+            .as_ref()
+            .is_none_or(|definition| definition.uses_vocabulary());
         tracing::info!(
             backend = device.kind,
             device = device.description,
@@ -1247,7 +1250,10 @@ impl Parakeet {
             }
             options.language = runtime_language;
         }
-        let session = OfflineGgufSession::new(model)?;
+        let mut session = OfflineGgufSession::new(model)?;
+        if !reads_vocabulary {
+            session = session.without_vocabulary();
+        }
         let weights_bytes = std::fs::metadata(model_path).map_or(0, |meta| meta.len() as usize);
         Ok(Self {
             session,
@@ -1256,7 +1262,12 @@ impl Parakeet {
             selection: selection.cloned(),
             max_audio_samples: crate::transcription::models::max_audio_chunk_samples(
                 &architecture,
-                capabilities.max_audio_ms,
+                selection.map_or(capabilities.max_audio_ms, |selection| {
+                    crate::transcription::models::max_audio_ms(
+                        selection.model,
+                        capabilities.max_audio_ms,
+                    )
+                }),
             ),
             _weights: MODEL_WEIGHTS.track(weights_bytes),
         })
@@ -1338,6 +1349,11 @@ impl Parakeet {
     /// them. Never the level a caller asked for.
     pub(crate) fn timestamps(&self) -> crate::transcription::transcript::TimestampLevel {
         crate::transcription::gguf_session::timestamp_level(self.options.timestamps)
+    }
+
+    /// Whether `samples` is longer than one run of this model takes.
+    pub(crate) fn exceeds_one_run(&self, samples: usize) -> bool {
+        self.max_audio_samples.is_some_and(|max| samples > max)
     }
 
     pub fn transcribe_segments(&mut self, samples: &[f32]) -> Result<Transcript> {

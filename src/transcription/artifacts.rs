@@ -109,6 +109,33 @@ pub(super) const QWEN_1_7B_ARTIFACT: GgufArtifact = GgufArtifact {
     architecture: "qwen3_asr",
     variant: Cow::Borrowed("qwen3-asr-1.7b"),
 };
+// Aung Zay Thant's Qwen3-ASR 0.6B fine-tune for Burmese and Burmese-English
+// (Apache-2.0), from aungzaythant/Raj-0.6B at 92b89baf. Its MLX weights
+// converted with scripts/convert-raj.py and transcribe.cpp 762cd9f's
+// Qwen3-ASR converter, and quantized to Q8_0.
+pub(super) const RAJ_0_6B_ARTIFACT: GgufArtifact = GgufArtifact {
+    filename: Cow::Borrowed("Raj-0.6B-Q8_0.gguf"),
+    stored_as: None,
+    revision: "37c9954f125e67afa3b47503f61c2dcc6d98c246",
+    repository: "chanyeinthaw/Raj-0.6B-transcribe-cpp-GGUF",
+    bytes: 850_422_144,
+    sha256: Cow::Borrowed("5bb2347effd71e409c4dc62f85ece090b02406aa192b45d7e950324f1c41ce1f"),
+    architecture: "qwen3_asr",
+    variant: Cow::Borrowed("qwen3-asr-0.6b"),
+};
+// Raj 1.7B (aungzaythant/Raj-1.7B at 7dbed379), converted the same way with
+// `scripts/convert-raj.py --size 1.7b`.
+pub(super) const RAJ_1_7B_ARTIFACT: GgufArtifact = GgufArtifact {
+    filename: Cow::Borrowed("Raj-1.7B-Q8_0.gguf"),
+    stored_as: None,
+    revision: "9270f6ec34dd494b6b479df50ea299362e65a201",
+    repository: "chanyeinthaw/Raj-1.7B-transcribe-cpp-GGUF",
+    bytes: 2_185_029_344,
+    sha256: Cow::Borrowed("daab537fca3b25ff381b66991f20f34a6b3b2098f9ab47c0e146e585a7ed4b25"),
+    architecture: "qwen3_asr",
+    variant: Cow::Borrowed("qwen3-asr-1.7b"),
+};
+
 // Mohammed Aly's Qwen3-ASR 1.7B fine-tune for Egyptian Arabic and
 // Arabic/English code-switching (Apache-2.0), from mohammedaly22/QwenCleo-ASR
 // at 50f6b901. Converted with transcribe.cpp 7045d1c's Qwen3-ASR converter,

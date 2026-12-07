@@ -38,6 +38,8 @@ pub enum TranscriptionModelId {
     Qwen3Asr06B,
     Qwen3Asr17B,
     QwenCleoAsr17B,
+    RajAsr06B,
+    RajAsr17B,
     IvritWhisperLargeV3Turbo,
     SenseVoiceSmall,
     CohereTranscribe,
@@ -77,6 +79,8 @@ impl TranscriptionModelId {
             Self::WhisperLargeV3Turbo => "whisper_large_v3_turbo",
             Self::Qwen3Asr06B => "qwen3_asr06_b",
             Self::Qwen3Asr17B => "qwen3_asr_1_7b",
+            Self::RajAsr06B => "raj_asr_0_6b",
+            Self::RajAsr17B => "raj_asr_1_7b",
             Self::QwenCleoAsr17B => "qwencleo_asr_1_7b",
             Self::IvritWhisperLargeV3Turbo => "ivrit_whisper_large_v3_turbo",
             Self::SenseVoiceSmall => "sense_voice_small",
@@ -119,6 +123,8 @@ impl FromStr for TranscriptionModelId {
             "whisper_large_v3_turbo" => Ok(Self::WhisperLargeV3Turbo),
             "qwen3_asr06_b" => Ok(Self::Qwen3Asr06B),
             "qwen3_asr_1_7b" => Ok(Self::Qwen3Asr17B),
+            "raj_asr_0_6b" => Ok(Self::RajAsr06B),
+            "raj_asr_1_7b" => Ok(Self::RajAsr17B),
             "qwencleo_asr_1_7b" => Ok(Self::QwenCleoAsr17B),
             "ivrit_whisper_large_v3_turbo" => Ok(Self::IvritWhisperLargeV3Turbo),
             "sense_voice_small" => Ok(Self::SenseVoiceSmall),
@@ -244,8 +250,8 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
     use Recommendation::{Fastest, MostAccurate, Recommended, Vocabulary};
     use TranscriptionModelId::{
         CohereTranscribe, GigaAmV3, IvritWhisperLargeV3Turbo, KbWhisperMedium, NbWhisperMedium,
-        ParakeetUnifiedEnglish, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B, SenseVoiceSmall,
-        WhisperLargeV3Turbo,
+        ParakeetUnifiedEnglish, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B, RajAsr06B, RajAsr17B,
+        SenseVoiceSmall, WhisperLargeV3Turbo,
     };
     let choices: &[(TranscriptionModelId, Recommendation)] = match language {
         AUTO_LANGUAGE => &[(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)],
@@ -254,6 +260,10 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
             (CohereTranscribe, MostAccurate),
             (WhisperLargeV3Turbo, Vocabulary),
         ],
+        // Raj reads Burmese and English mixed in one sentence. On 40 FLEURS
+        // Burmese test clips Raj 0.6B matched Raj 1.7B (15.39% CER against
+        // 15.29%) at under half its wait and download (Hex's run).
+        "my" => &[(RajAsr06B, Recommended), (RajAsr17B, MostAccurate)],
         "zh" => &[
             (Qwen3Asr06B, Recommended),
             (SenseVoiceSmall, Fastest),
@@ -445,6 +455,19 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn set_test_models_dir(directory: Option<PathBuf>) {
     TEST_MODELS_DIR.with(|models| *models.borrow_mut() = directory);
+}
+
+/// The longest audio one run of `model` may take, in ms, given what its
+/// runtime advertises. Burmese takes a median 15 Raj tokens per second of
+/// speech, and up to 23 (40 FLEURS test clips), over transcribe.cpp's
+/// 12-per-second Qwen3-ASR decode budget, so longer chunks run out of
+/// output; 8-second chunks keep fast speech inside the budget's 256-token
+/// floor.
+pub fn max_audio_ms(model: TranscriptionModelId, advertised: i64) -> i64 {
+    match model {
+        TranscriptionModelId::RajAsr06B | TranscriptionModelId::RajAsr17B => 8_000,
+        _ => advertised,
+    }
 }
 
 pub fn max_audio_chunk_samples(architecture: &str, max_audio_ms: i64) -> Option<usize> {
@@ -1468,6 +1491,7 @@ mod tests {
             (TranscriptionModelId::Qwen3Asr06B, "qwen3_asr06_b"),
             (TranscriptionModelId::Qwen3Asr17B, "qwen3_asr_1_7b"),
             (TranscriptionModelId::QwenCleoAsr17B, "qwencleo_asr_1_7b"),
+            (TranscriptionModelId::RajAsr06B, "raj_asr_0_6b"),
             (
                 TranscriptionModelId::IvritWhisperLargeV3Turbo,
                 "ivrit_whisper_large_v3_turbo",

@@ -528,7 +528,10 @@ impl LocalTranscriber {
             variant,
             "loaded local transcription model"
         );
-        let session = OfflineGgufSession::new(model)?;
+        let mut session = OfflineGgufSession::new(model)?;
+        if !definition.uses_vocabulary() {
+            session = session.without_vocabulary();
+        }
         let mut transcriber = Self {
             session,
             selection: selection.clone(),
@@ -537,7 +540,10 @@ impl LocalTranscriber {
             backend,
             max_audio_samples: crate::transcription::models::max_audio_chunk_samples(
                 &architecture,
-                capabilities.max_audio_ms,
+                crate::transcription::models::max_audio_ms(
+                    selection.model,
+                    capabilities.max_audio_ms,
+                ),
             ),
             finest_timestamps: match capabilities.max_timestamp_kind {
                 TimestampKind::Word | TimestampKind::Token => TimestampKind::Word,

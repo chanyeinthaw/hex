@@ -234,6 +234,13 @@ impl OfflineGgufSession {
         Ok(())
     }
 
+    /// Runs without the vocabulary, for a model whose definition says it
+    /// reads none even though its architecture could.
+    pub(crate) fn without_vocabulary(mut self) -> Self {
+        self.vocabulary = VocabularySlot::None;
+        self
+    }
+
     pub(crate) fn new(model: transcribe_cpp::Model) -> transcribe_cpp::Result<Self> {
         let options = session_options(model.device()?.device_type);
         let session = model.session_with(&options)?;
